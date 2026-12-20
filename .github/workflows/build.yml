@@ -1,4 +1,4 @@
-name: Build IPA
+          name: Build IPA
 on:
   workflow_dispatch:
   push:
@@ -8,20 +8,18 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Make Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
       - name: Build unsigned app
         run: |
           set -e
-          if ls -d *.xcworkspace >/dev/null 2>&1; then
-            TARGET="-workspace $(ls -d *.xcworkspace | head -1)"
-          else
-            TARGET="-project $(ls -d *.xcodeproj | head -1)"
-          fi
-          SCHEME=$(xcodebuild -list -json $TARGET | python3 -c "import json,sys; d=json.load(sys.stdin); x=d.get('workspace') or d.get('project'); print(x['schemes'][0])")
-          xcodebuild $TARGET -scheme "$SCHEME" -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" clean build
+          xcodebuild -project TapPlan.xcodeproj -scheme TapPlan -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/*.app Payload/
-          zip -r app.ipa Payload
+          zip -r TapPlan.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: app-ipa
-          path: app.ipa
+          name: TapPlan-ipa
+          path: TapPlan.ipa
