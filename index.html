@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tap plan</title>
+<meta name="claude:search" content="A phone tool for planning screen taps for a game. Upload a screenshot, tap to mark spots in order, add random-pick spots and drags, then run a fast preview and copy step-by-step instructions for an iPhone Switch Control recipe. Looks like a dark control panel with a screenshot canvas. Also called an auto clicker planner or tap macro planner.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column, screenshot canvas on top, controls and step list below; two columns on wide screens. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --line:#d5dbe1; --fg:#14202b; --muted:#5a6773;
+  --tap:#0b6bcb; --rand:#c2410c; --drag:#0f7b53; --accent:#0b6bcb; --accent-fg:#ffffff;
+  --font-display:"Space Grotesk",system-ui,sans-serif; --font-body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f161d; --panel:#17212b; --line:#2a3846; --fg:#e8eef4; --muted:#93a3b3;
+  --tap:#4aa3ff; --rand:#ff9a5c; --drag:#3ddc97; --accent:#4aa3ff; --accent-fg:#06121d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --panel:#17212b; --line:#2a3846; --fg:#e8eef4; --muted:#93a3b3;
+  --tap:#4aa3ff; --rand:#ff9a5c; --drag:#3ddc97; --accent:#4aa3ff; --accent-fg:#06121d; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--font-display);font-size:1.6rem;margin:0 0 4px;text-wrap:balance}
+h2{font-family:var(--font-display);font-size:1rem;margin:0 0 8px;letter-spacing:.02em}
+.sub{color:var(--muted);margin:0 0 14px;max-width:62ch}
+.wrap{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);max-width:980px;margin:0 auto}
+@media(min-width:820px){.wrap{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.stage{position:relative;width:100%;max-width:380px;margin:0 auto;border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  aspect-ratio:390/844;background:
+  linear-gradient(var(--line) 1px,transparent 1px) 0 0/10% 10%,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/10% 10%,var(--bg);touch-action:manipulation}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block}
+.layer{position:absolute;inset:0;cursor:crosshair}
+.dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:grid;place-items:center;
+  font:700 12px var(--font-display);color:var(--accent-fg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.dot.tap{background:var(--tap)}.dot.rand{background:var(--rand)}.dot.drag{background:var(--drag)}
+.dot.end{width:14px;height:14px;margin:-7px 0 0 -7px;font-size:0}
+.dot.pend{outline:3px dashed var(--drag);outline-offset:3px}
+.dot.flash{animation:fl .22s ease-out}
+@keyframes fl{0%{transform:scale(1)}40%{transform:scale(1.9);box-shadow:0 0 0 10px rgba(255,255,255,.35)}100%{transform:scale(1)}}
+svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.seg button{padding:10px 6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;font:600 14px var(--font-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.row label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);flex:1 1 130px;min-width:0}
+input[type=range]{width:100%}input[type=number]{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.btn{padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:600 14px var(--font-body);cursor:pointer}
+.btn.main{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.file{display:block;border:1px dashed var(--line);border-radius:8px;padding:10px;text-align:center;color:var(--muted);cursor:pointer;margin-bottom:12px}
+.file input{display:none}
+ol.steps{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+ol.steps li{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.tag{font:700 11px var(--font-display);padding:2px 7px;border-radius:99px;color:var(--accent-fg);flex:none}
+.tag.tap{background:var(--tap)}.tag.rand{background:var(--rand)}.tag.drag{background:var(--drag)}
+.steps .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.steps .x{border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer;padding:2px 8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;margin:0 0 10px;max-height:300px;overflow:auto}
+.note{font-size:13px;color:var(--muted);border-left:3px solid var(--rand);padding:2px 0 2px 10px;margin:0 0 12px}
+.stack{display:grid;gap:16px;min-width:0}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0;text-align:center}
+@media(prefers-reduced-motion:reduce){.dot.flash{animation:none}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <header style="grid-column:1/-1">
+    <h1>Tap plan</h1>
+    <p class="sub">Mark where your game's buttons are, in order, random or drag. Run a fast preview, then copy the steps for an iPhone Switch Control recipe. This page can't press other apps; your phone replays the recorded taps.</p>
+  </header>
+
+  <section class="panel" aria-label="Screen">
+    <label class="file">Load a screenshot of your game (optional)
+      <input id="shot" type="file" accept="image/*">
+    </label>
+    <div class="stage" id="stage"><img id="img" alt="" hidden><svg class="lines" id="lines"></svg><div class="layer" id="layer" role="button" aria-label="Screen. Tap to add a point"></div></div>
+    <p class="hint" id="hint">Tap the screen to add points.</p>
+  </section>
+
+  <div class="stack">
+    <section class="panel">
+      <h2>Add points</h2>
+      <div class="seg" id="mode">
+        <button type="button" data-m="tap" aria-pressed="true">Tap in order</button>
+        <button type="button" data-m="rand" aria-pressed="false">Random pick</button>
+        <button type="button" data-m="drag" aria-pressed="false">Drag</button>
+      </div>
+      <p class="note">Random pick: points added one after another form a pool. Each round plays one of them, chosen at random.</p>
+      <div class="row">
+        <label>Speed: <b id="spv">250 ms</b> per step
+          <input id="speed" type="range" min="60" max="1000" step="10" value="250"></label>
+        <label>Rounds
+          <input id="rounds" type="number" min="1" max="999" value="5"></label>
+      </div>
+      <div class="row">
+        <button class="btn main" id="run" type="button">Run preview</button>
+        <button class="btn" id="undo" type="button">Undo</button>
+        <button class="btn" id="clear" type="button">Clear all</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Steps (<span id="count">0</span>)</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <section class="panel">
+      <h2>Switch Control recipe</h2>
+      <pre id="out">Add points to see the steps.</pre>
+      <button class="btn main" id="copy" type="button">Copy steps</button>
+      <span id="copied" class="hint" role="status"></span>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  var KEY="tapplan-v1", pts=[], mode="tap", pend=null, running=false, stopFlag=false;
+  var $=function(i){return document.getElementById(i)};
+  var layer=$("layer"), stage=$("stage"), img=$("img"), lines=$("lines");
+  try{var s=JSON.parse(localStorage.getItem(KEY)||"[]"); if(Array.isArray(s)) pts=s;}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(pts))}catch(e){}}
+  function pct(v){return Math.round(v*10)/10}
+  function pt(p){return "("+pct(p.x)+"%, "+pct(p.y)+"%)"}
+
+  $("shot").addEventListener("change",function(e){
+    var f=e.target.files&&e.target.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      img.onload=function(){stage.style.aspectRatio=img.naturalWidth+"/"+img.naturalHeight; img.hidden=false;};
+      img.src=r.result;
+    };
+    r.readAsDataURL(f);
+  });
+
+  $("mode").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b) return;
+    mode=b.dataset.m; pend=null;
+    [].forEach.call($("mode").children,function(c){c.setAttribute("aria-pressed",c===b?"true":"false")});
+    draw();
+  });
+  $("speed").addEventListener("input",function(){$("spv").textContent=this.value+" ms"});
+
+  layer.addEventListener("click",function(e){
+    if(running) return;
+    var r=layer.getBoundingClientRect();
+    var x=(e.clientX-r.left)/r.width*100, y=(e.clientY-r.top)/r.height*100;
+    if(mode==="drag"){
+      if(!pend){pend={x:x,y:y};}
+      else{pts.push({k:"drag",x:pend.x,y:pend.y,x2:x,y2:y}); pend=null;}
+    } else pts.push({k:mode,x:x,y:y});
+    save(); draw();
+  });
+  $("undo").onclick=function(){ if(pend){pend=null;} else pts.pop(); save(); draw(); };
+  $("clear").onclick=function(){ if(running) return; pts=[]; pend=null; save(); draw(); };
+
+  function numbering(){
+    var n=0, out=[], prevRand=false;
+    pts.forEach(function(p){
+      if(p.k==="rand"){ if(!prevRand) n++; out.push(n); prevRand=true; }
+      else { n++; out.push(n); prevRand=false; }
+    });
+    return out;
+  }
+
+  function draw(){
+    var nums=numbering(), h="", sv="";
+    pts.forEach(function(p,i){
+      if(p.k==="drag"){
+        sv+='<line x1="'+p.x+'%" y1="'+p.y+'%" x2="'+p.x2+'%" y2="'+p.y2+'%" stroke="var(--drag)" stroke-width="3" stroke-dasharray="6 4"/>';
+        h+='<div class="dot drag end" style="left:'+p.x2+'%;top:'+p.y2+'%"></div>';
+      }
+      h+='<div class="dot '+p.k+'" id="d'+i+'" style="left:'+p.x+'%;top:'+p.y+'%">'+nums[i]+'</div>';
+    });
+    if(pend) h+='<div class="dot drag pend" style="left:'+pend.x+'%;top:'+pend.y+'%">S</div>';
+    layer.innerHTML=h; lines.innerHTML=sv;
+    $("hint").textContent= mode==="drag" ? (pend?"Now tap where the drag ends.":"Tap where the drag starts.") : "Tap the screen to add points.";
+    $("count").textContent=pts.length;
+    var li="";
+    pts.forEach(function(p,i){
+      var t=p.k==="tap"?"Tap "+pt(p):p.k==="rand"?"Random pool "+pt(p):"Drag "+pt(p)+" to ("+pct(p.x2)+"%, "+pct(p.y2)+"%)";
+      li+='<li><span class="tag '+p.k+'">'+nums[i]+'</span><span class="t">'+t+'</span><button class="x" type="button" data-i="'+i+'" aria-label="Delete step">×</button></li>';
+    });
+    $("steps").innerHTML=li||'<li><span class="t" style="color:var(--muted)">No points yet.</span></li>';
+    $("out").textContent=exportText();
+  }
+  $("steps").addEventListener("click",function(e){
+    var b=e.target.closest(".x"); if(!b||running) return;
+    pts.splice(+b.dataset.i,1); save(); draw();
+  });
+
+  function groups(){
+    var g=[], cur=null;
+    pts.forEach(function(p){
+      if(p.k==="rand"){ if(!cur||cur.k!=="rand"){cur={k:"rand",list:[]};g.push(cur);} cur.list.push(p); }
+      else { cur=null; g.push({k:p.k,list:[p]}); }
+    });
+    return g;
+  }
+  function exportText(){
+    if(!pts.length) return "Add points to see the steps.";
+    var L=["Positions are percent of screen width and height from the top-left.","Phone: 390 x 844 points, so 50% across is about 195.",""];
+    var n=0;
+    groups().forEach(function(g){
+      n++;
+      if(g.k==="tap") L.push(n+". Tap "+pt(g.list[0])+"  ~ ("+Math.round(g.list[0].x*3.9)+", "+Math.round(g.list[0].y*8.44)+")");
+      else if(g.k==="drag"){var p=g.list[0]; L.push(n+". Drag from "+pt(p)+" to ("+pct(p.x2)+"%, "+pct(p.y2)+"%)");}
+      else L.push(n+". Random: one of "+g.list.map(pt).join(" / "));
+    });
+    L.push("","Setup: Settings > Accessibility > Switch Control > Recipes > Create New Recipe > Assign a Switch > Full Screen > Custom Gesture.","Record one gesture per step, in this order. For a drag, drag your finger from start to end.");
+    if(groups().some(function(g){return g.k==="rand"}))
+      L.push("Random steps: a recipe replays a fixed gesture, so it can't pick at random. Make one recipe per spot and switch between them yourself.");
+    return L.join("\n");
+  }
+  $("copy").onclick=function(){
+    var t=$("out").textContent, m=$("copied");
+    function fb(){var r=document.createRange();r.selectNodeContents($("out"));var s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent="Selected. Press Copy in the menu.";}
+    try{navigator.clipboard.writeText(t).then(function(){m.textContent="Copied."},fb)}catch(e){fb()}
+  };
+
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  function flash(i){var d=$("d"+i); if(!d) return; d.classList.remove("flash"); void d.offsetWidth; d.classList.add("flash");}
+  $("run").onclick=async function(){
+    var b=$("run");
+    if(running){stopFlag=true;return;}
+    if(!pts.length){$("hint").textContent="Add at least one point first.";return;}
+    running=true; stopFlag=false; b.textContent="Stop";
+    var rounds=Math.max(1,Math.min(999,+$("rounds").value||1));
+    for(var r=0;r<rounds&&!stopFlag;r++){
+      var i=0;
+      while(i<pts.length&&!stopFlag){
+        var p=pts[i], step=+$("speed").value;
+        if(p.k==="rand"){
+          var j=i; while(j<pts.length&&pts[j].k==="rand") j++;
+          var pick=i+Math.floor(Math.random()*(j-i)); flash(pick); i=j;
+        } else { flash(i); i++; }
+        $("hint").textContent="Round "+(r+1)+" of "+rounds+", step "+i+" of "+pts.length;
+        await sleep(step);
+      }
+    }
+    running=false; b.textContent="Run preview"; $("hint").textContent=stopFlag?"Stopped.":"Preview done.";
+  };
+  draw();
+})();
+</script>
+</body></html>
